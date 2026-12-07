@@ -28,9 +28,10 @@ Other docs: [COMMANDS.md](COMMANDS.md) (cheat sheet) · [docs/troubleshooting.md
 
 ## Why this exists
 
-In cloud mode (no MID server), the ACC agent sends everything to the **ITOM Cloud Services
-gateway** (`itomcnc-prod-gateway-<region>.sncapps.service-now.com`). The gateway hands the data to
-the instance over **Hermes**, the instance's Kafka layer, using the `hermes-internal` service.
+The ACC AI proxy uploads its captures to the **ITOM Cloud Services gateway**
+(`itomcnc-prod-gateway-<region>.sncapps.service-now.com`). The gateway hands the data to the instance
+over **Hermes**, the instance's Kafka layer, using the `hermes-internal` service. This is the agent's
+cloud mode, and it's the only upload path that works for AI proxy captures.
 
 On the SC demo instances we checked, `hermes-internal` has **no messaging cluster**, so:
 
@@ -74,6 +75,12 @@ prints `hermes-internal: NO cluster`, you need the bridge. If `hermes-internal` 
 normal cloud path first: activate the "ACC Shadow AI Inbound Stream" and "CnC Inbound Stream" in
 `sys_kafka_stream` and see whether the agent reaches **Up**.
 
+**Does a MID server help?** No. Having a MID server, or adding one, doesn't change this. Pointed at a
+MID, the AI proxy builds a broken upload URL, and the MID has no endpoint that accepts AI proxy
+captures ([known issues](docs/known-issues.md) 16–17). The problem is on the instance: `hermes-internal`
+has no cluster. So you need the bridge whether or not you have a MID server, and an existing MID
+server (for example one collecting observability traces) keeps doing its current job.
+
 ## Requirements
 
 **Instance**
@@ -102,6 +109,38 @@ command that needs your instance asks for it. Type just the name (`myinstance`) 
 remembered for later commands, in `.accb-instance`, which git ignores. To use a different instance,
 pass it as the first argument, for example `./accb install otherinstance`. Commands that change the
 Mac ask for your Mac password.
+
+### Shortcut: steps 1–2 with Claude and a ServiceNow MCP server
+
+If Claude (Desktop or Code) is connected to your instance through a ServiceNow MCP server with a
+`run_background_script` tool, Claude can do the instance side for you. One example is the SC
+`servicenow-claude-mcp` server, which needs its `/api/snc/claude_actions/execute` endpoint on the
+instance. Open Claude in this repo folder, or attach the `instance/` scripts, and paste:
+
+```text
+Use the ServiceNow MCP server connected to my demo instance to do the instance side of the ACC
+Ingest Bridge setup from this repo (README steps 1-2). Run each script in instance/ with
+run_background_script, unchanged except: if the tool only captures print() output, replace gs.print(
+with print(.
+
+1. Run instance/check-pipeline.js (read-only). Show me the hermes-internal line, the ACC source
+   connection line and the gateway URL. If hermes-internal has clusters, or there is no ACC source
+   connection, stop and explain.
+2. Run instance/setup-instance.js as is (DRY_RUN = true). Show me what it would change, then wait
+   for my OK.
+3. After I OK it, run it with DRY_RUN = false and show me the report.
+4. Check sn_shadow_ai_registry_domain for a www.perplexity.ai entry. If it's missing, look at the
+   existing perplexity.ai entry for field names, scope and the Perplexity AI vendor, show me the record
+   you'd create (exact match, category Conversation, name "Perplexity (www)"), and create it after I
+   OK it. If you can't create it in the Shadow AI Detection scope, tell me and I'll do it in the UI.
+5. List what's left for me: README step 3 (registration key) and the laptop steps 4-7.
+
+Don't create the agent registration key and don't handle any passwords; I'll do those myself.
+```
+
+The registration key and the laptop steps stay manual on purpose. They need secrets and `sudo`, and
+those shouldn't pass through a chat. After step 7, you can also ask Claude to run
+`instance/run-loader-now.js` and check `sn_shadow_ai_prompt_event` for your prompt.
 
 ### Step 1: Check the instance (read-only)
 
