@@ -1,7 +1,8 @@
 # ACC Ingest Bridge
 
 Get Shadow AI traffic captured by the **Agent Client Collector (ACC) AI proxy** on a Mac into
-**AI Control Tower** on demo instances where the cloud path is broken.
+**AI Control Tower** on demo instances where the cloud path is broken. A Windows version is in
+[`windows/`](windows/README.md); it is **untested**.
 
 > **Demo workaround, not a ServiceNow product.** It modifies the demo laptop (a trusted local
 > certificate, an `/etc/hosts` entry, a background service) and adds a REST endpoint to the instance.
@@ -21,7 +22,7 @@ Get Shadow AI traffic captured by the **Agent Client Collector (ACC) AI proxy** 
 8. [FAQ](#faq)
 9. [What it changes and security notes](#what-it-changes-and-security-notes)
 
-Other docs: [COMMANDS.md](COMMANDS.md) (cheat sheet) · [docs/troubleshooting.md](docs/troubleshooting.md) ·
+Other docs: [COMMANDS.md](COMMANDS.md) (cheat sheet) · [windows/README.md](windows/README.md) (Windows, untested) · [docs/troubleshooting.md](docs/troubleshooting.md) ·
 [docs/known-issues.md](docs/known-issues.md) (product defects found along the way, for support cases)
 
 ---
@@ -92,7 +93,8 @@ server (for example one collecting observability traces) keeps doing its current
   On demo instances `admin` is fine; if `admin` has multi-factor login enforced, use another internal user.
 
 **Laptop**
-- macOS with administrator rights (`sudo`).
+- macOS with administrator rights (`sudo`). For Windows, see [windows/README.md](windows/README.md)
+  (untested; it lists what a tester should check).
 - Xcode Command Line Tools for Python 3: `xcode-select --install`.
 - Google Chrome.
 - Outbound HTTPS to the instance and to the ITOM Cloud Services gateway. This works through Zscaler.

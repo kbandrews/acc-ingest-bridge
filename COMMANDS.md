@@ -77,3 +77,25 @@ Tower only if it's also in the Shadow AI Detection domain registry.
 Useful lists: `sn_acc_shadow_ai_conversation_list.do` (captured), `sn_shadow_ai_observation_list.do`
 and `sn_shadow_ai_prompt_event_list.do` (AI Control Tower data), `sys_kafka_stream_list.do`,
 `hermes_cluster_config_list.do`.
+
+## Windows (untested)
+
+Same commands through `.\windows\accb.cmd` (PowerShell). Use **Run as administrator** where macOS
+asks for your Mac password, and a normal window for `chrome`. See [windows/README.md](windows/README.md).
+
+| What | Command |
+|---|---|
+| Install the agent from the ACC MSI | `.\windows\accb.cmd install-acc [instance] --msi <file.msi> [--gateway <host>:443]` |
+| Install the bridge | `.\windows\accb.cmd install [instance] [--domains "chatgpt.com gemini.google.com"] [--no-parser]` |
+| Remove / reinstall | `.\windows\accb.cmd uninstall [--keep-config-files]` · `.\windows\accb.cmd reinstall [instance]` |
+| Demo Chrome (normal window) | `.\windows\accb.cmd chrome [URL]` · `chrome stop` · `chrome status` |
+| Health, decryption test | `.\windows\accb.cmd status` · `.\windows\accb.cmd test` |
+| Restart | `.\windows\accb.cmd restart-agent` · `.\windows\accb.cmd restart-bridge` |
+| Logs | `.\windows\accb.cmd logs bridge\|proxy\|agent [-f]` |
+| Debug logging | `.\windows\accb.cmd debug on\|off\|status\|collect` |
+| AI sites | `.\windows\accb.cmd domains` · `add-domain <host>` · `remove-domain <host>` |
+| Help | `.\windows\accb.cmd help` |
+
+Windows paths: agent data `C:\ProgramData\ServiceNow\agent-client-collector`, bridge
+`C:\ProgramData\sn-ingest-bridge` (admin only), bridge log `C:\ProgramData\sn-ingest-bridge.log`,
+scheduled task "SN Ingest Bridge", agent service `AgentClientCollector`.
