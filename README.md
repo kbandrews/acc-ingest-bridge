@@ -114,8 +114,18 @@ Mac ask for your Mac password.
 
 If Claude (Desktop or Code) is connected to your instance through a ServiceNow MCP server with a
 `run_background_script` tool, Claude can do the instance side for you. One example is the SC
-`servicenow-claude-mcp` server, which needs its `/api/snc/claude_actions/execute` endpoint on the
-instance. Open Claude in this repo folder, or attach the `instance/` scripts, and paste:
+[`servicenow-claude-mcp`](https://github.com/kbandrews/servicenow-claude-mcp) server. It needs a
+`claude_actions` scripted REST endpoint on the instance, usually `/api/snc/claude_actions/execute`;
+on some instances the path differs (for example `claude_actions_global`), and setup finds the actual
+one. Setup also installs the endpoint and configures Claude Desktop and Claude Code:
+
+```bash
+git clone https://github.com/kbandrews/servicenow-claude-mcp.git && cd servicenow-claude-mcp && npm install && npm run setup
+```
+
+Both repos are private, so you need access to both.
+
+Open Claude in this repo folder, or attach the `instance/` scripts, and paste:
 
 ```text
 Use the ServiceNow MCP server connected to my demo instance to do the instance side of the ACC
