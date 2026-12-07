@@ -41,6 +41,20 @@ if (hc.isValid()) {
     hc.query();
     hermesInternal = hc.getRowCount();
 }
+// Shadow AI Detection 2.1.x can move ACC ingestion from pull (scheduled import) to push (Hermes
+// stream). The bridge bypasses Hermes, so it needs pull. Report only; this script never changes it.
+var accSrc = new GlideRecord('sn_shadow_ai_source_connection');
+if (accSrc.isValid() && accSrc.isValidField('ingestion_mode')) {
+    accSrc.addQuery('source_type', 'acc');
+    accSrc.addActiveQuery();
+    accSrc.query();
+    if (!accSrc.next()) say('  ACC source connection: none active (configure one in Shadow AI Detection)');
+    else {
+        var accMode = accSrc.getValue('ingestion_mode') || 'pull';
+        say('  ACC source connection ingestion mode: ' + accMode +
+            (accMode == 'push' ? '  -> PROBLEM: the bridge needs pull; see docs/known-issues.md #19' : '  (OK for the bridge)'));
+    }
+}
 say('  hermes-internal clusters: ' + hermesInternal +
     (hermesInternal ? '  -> Hermes looks provisioned; you may not need the bridge (see README "Do I need this?")'
                     : '  -> not provisioned: agent data cannot reach the instance without the bridge'));

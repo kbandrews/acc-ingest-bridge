@@ -11,6 +11,9 @@ var found = false;
 while (src.next()) { if (src.getDisplayValue('source_type') == 'Agent Client Collector') { found = true; break; } }
 if (!found) {
     gs.print('No active "Agent Client Collector" source connection in Shadow AI Detection.');
+} else if (src.isValidField('ingestion_mode') && src.getValue('ingestion_mode') == 'push') {
+    gs.print('The active ACC source connection is in push (Hermes stream) mode, so there is no loader to run, ' +
+             'and traffic delivered by the bridge will not load. See docs/known-issues.md #19.');
 } else {
     var job = new GlideRecord('sysauto');
     if (!job.get(src.getValue('scheduled_job'))) {

@@ -52,13 +52,23 @@ while (c.next()) say('  ' + c.getValue('sys_updated_on') + ' UTC  ' + c.getValue
     '  agent=' + c.getDisplayValue('agent') + '  requests=' + count('sn_acc_shadow_ai_request', 'conversation=' + c.getUniqueValue()));
 
 say('== Shadow AI Detection (what AI Control Tower shows)');
+var app = new GlideRecord('sys_scope');
+say('  versions: sn_shadow_ai ' + (app.get('scope', 'sn_shadow_ai') ? app.getValue('version') : 'missing') +
+    ', sn_acc_shadow_ai ' + (app.get('scope', 'sn_acc_shadow_ai') ? app.getValue('version') : 'missing'));
 var src = new GlideRecord('sn_shadow_ai_source_connection');
+src.orderByDesc('active');  // after a 2.1.x pull-to-push migration there can be an inactive pull and an active push row
 src.query();
 var found = false;
 while (src.next()) { if (src.getDisplayValue('source_type') == 'Agent Client Collector') { found = true; break; } }
 if (!found) say('  NO "Agent Client Collector" source connection: configure it in Shadow AI Detection');
 else {
     say('  ACC source connection active=' + src.getValue('active') + ', loader job: ' + src.getDisplayValue('scheduled_job'));
+    if (src.isValidField('ingestion_mode')) {  // Shadow AI Detection 2.1.x and later
+        var mode = src.getValue('ingestion_mode') || 'pull';
+        say('  ACC ingestion mode: ' + mode + (mode == 'push'
+            ? '  -> PROBLEM: push reads the Hermes stream, which the bridge bypasses. Bridged traffic will not load (docs/known-issues.md #19)'
+            : '  (scheduled import; this is what the bridge needs)'));
+    }
     var ist = new GlideRecord('sn_shadow_ai_ingestion_state');
     ist.addQuery('source_connection', src.getUniqueValue()); ist.query();
     if (ist.next()) say('  loader watermark: ' + ist.getValue('watermark') + ' UTC (traffic after this loads on the next run)');
@@ -79,7 +89,7 @@ lg.orderByDesc('sys_created_on'); lg.setLimit(3); lg.query();
 while (lg.next()) say('  ' + lg.getValue('sys_created_on') + ' UTC  ' + lg.getValue('message').substring(0, 140));
 
 say('== Domain registry check (loader only loads domains it knows)');
-var doms = ['chatgpt.com', 'www.perplexity.ai', 'perplexity.ai', 'gemini.google.com', 'copilot.microsoft.com'];
+var doms = ['chatgpt.com', 'gemini.google.com', 'copilot.microsoft.com'];
 for (var i = 0; i < doms.length; i++) {
     var rd = new GlideRecord('sn_shadow_ai_registry_domain');
     rd.addQuery('domain_pattern', doms[i]); rd.query();

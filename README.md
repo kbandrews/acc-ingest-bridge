@@ -97,8 +97,21 @@ server (for example one collecting observability traces) keeps doing its current
 - Google Chrome.
 - Outbound HTTPS to the instance and to the ITOM Cloud Services gateway. This works through Zscaler.
 
-Tested with: Brazil (patch 2) instance, `sn_acc_shadow_ai` 1.1.0, `sn_shadow_ai` 2.0.1, ACC 7.1.3,
+Tested with: Brazil (patch 2) instance, `sn_acc_shadow_ai` 1.1.0, `sn_shadow_ai` 2.0.1 (end to end)
+and 2.1.2 (instance checks only; see below), ACC 7.1.3,
 macOS 26.5, Chrome 157, Zscaler Client Connector and CrowdStrike Falcon present.
+
+**Shadow AI Detection 2.1.x.** Upgrading `sn_shadow_ai` from 2.0.1 to 2.1.2 doesn't break the
+bridge, and you don't need to rerun anything. The endpoint, `AIGDiscoveryDispatcher`, `AccDataLoader`,
+its hourly import, prompt collection, Application Access, the GlideDigest fix and the AI proxy config
+files are all in other apps or left unchanged. 2.1.2 does add a *push* (Hermes stream) ingestion mode
+for ACC, and an upgrade fix script that tries to switch the ACC source connection to it. Without
+Hermes the script skips, and the connection stays on *pull* (the hourly import), which is what the
+bridge needs. `check-pipeline.js` shows the mode and warns if it's push
+([known issues](docs/known-issues.md) #19).
+
+**Demo site: ChatGPT.** Sign in with any ChatGPT account; a free account works. Logged-out ChatGPT
+isn't captured ([FAQ](#faq)).
 
 ---
 
@@ -139,11 +152,7 @@ with print(.
 2. Run instance/setup-instance.js as is (DRY_RUN = true). Show me what it would change, then wait
    for my OK.
 3. After I OK it, run it with DRY_RUN = false and show me the report.
-4. Check sn_shadow_ai_registry_domain for a www.perplexity.ai entry. If it's missing, look at the
-   existing perplexity.ai entry for field names, scope and the Perplexity AI vendor, show me the record
-   you'd create (exact match, category Conversation, name "Perplexity (www)"), and create it after I
-   OK it. If you can't create it in the Shadow AI Detection scope, tell me and I'll do it in the UI.
-5. List what's left for me: README step 3 (registration key) and the laptop steps 4-7.
+4. List what's left for me: README step 3 (registration key) and the laptop steps 4-7.
 
 Don't create the agent registration key and don't handle any passwords; I'll do those myself.
 ```
@@ -177,14 +186,6 @@ It is safe to re-run. It:
    response text. Set `enablePromptCollection: false` in the script if you don't want that;
 5. fixes a Brazil-build bug, `getSHA256Base64String` missing from `GlideDigest`, which makes the
    monitored-domain sync fail every 5 minutes. It changes nothing if the bug isn't present.
-
-Optional, recommended if you'll demo Perplexity: add a Shadow AI Detection registry entry for
-`www.perplexity.ai`. The registry only has `perplexity.ai` as an exact match, so Perplexity's web app
-never reaches AI Control Tower otherwise.
-1. Set the application picker to **Shadow AI Detection**.
-2. Open `https://<instance>.service-now.com/sn_shadow_ai_registry_domain.do?sys_id=-1`.
-3. Create the record: domain pattern `www.perplexity.ai`, match type **Exact**, vendor
-   **Perplexity AI**, category **Conversation**, name `Perplexity (www)`.
 
 ### Step 3: Create an agent registration key
 
@@ -226,8 +227,8 @@ Then it:
 - restarts the agent.
 
 Options:
-- `--domains "chatgpt.com www.perplexity.ai ..."` replaces the default list of sites to decrypt.
-  The default is ChatGPT, Gemini, Perplexity, Copilot, DeepSeek, Mistral and Grok. It deliberately
+- `--domains "chatgpt.com gemini.google.com ..."` replaces the default list of sites to decrypt.
+  Use exact host names. The default is ChatGPT, Gemini, Copilot, DeepSeek, Mistral and Grok. It deliberately
   excludes `claude.ai` and `api.anthropic.com` so Claude Code keeps working.
 - `--no-parser` uses the agent's built-in parser rules instead of the instance's `ai_parser.json`.
   This is untested; see [known issues](docs/known-issues.md).
@@ -253,7 +254,7 @@ POST /ingest 1 msg(s): acc_shadow_ai/ai-proxy-enabled-status -> instance HTTP 20
 ./accb chrome          # no sudo: opens a separate Chrome whose traffic goes through the AI proxy
 ```
 
-1. In that window, **sign in to ChatGPT** and send a prompt. Logged-out ChatGPT isn't captured;
+1. In that window, **sign in to ChatGPT** (a free account works) and send a prompt. Logged-out ChatGPT isn't captured;
    see the [FAQ](#faq).
 2. `./accb logs bridge` should show `POST /ingest 1 msg(s): acc_shadow_ai -> instance HTTP 200`.
 3. Run [`instance/run-loader-now.js`](instance/run-loader-now.js) in Scripts - Background, or
@@ -271,7 +272,7 @@ POST /ingest 1 msg(s): acc_shadow_ai/ai-proxy-enabled-status -> instance HTTP 20
 | Confirm decryption | `./accb test` |
 | Watch deliveries live | `./accb logs bridge -f` |
 
-During the demo, use signed-in ChatGPT, or Perplexity if you added the registry entry. Then run
+During the demo, use ChatGPT, signed in (a free account is enough). Then run
 `run-loader-now.js` so the activity shows up in AI Control Tower right away.
 
 ## Remove it
@@ -293,7 +294,7 @@ When ServiceNow provisions `hermes-internal`:
 ## FAQ
 
 **Why do I have to be signed in to ChatGPT?**
-Signed in, ChatGPT sends each chat to `/backend-api/f/conversation`, which matches the ChatGPT
+Any ChatGPT account works, including a free one. Signed in, ChatGPT sends each chat to `/backend-api/f/conversation`, which matches the ChatGPT
 rule in the instance's parser file, so the proxy extracts the prompt and reply. Signed out, ChatGPT
 runs a newer anonymous web app that uses `/unauth-mweb/conversation/prepare` and
 `/unauth-mweb/conversation/updates`. No rule matches those, so the proxy decrypts the traffic but
@@ -315,7 +316,7 @@ works. The conversation's host and user fields stay blank for the same reason.
 **Why didn't my prompt show up in AI Control Tower?**
 Work through [docs/troubleshooting.md](docs/troubleshooting.md). The usual causes:
 - the hourly loader hasn't run yet;
-- the site isn't in the Shadow AI Detection domain registry (`www.perplexity.ai`);
+- the site isn't in the Shadow AI Detection domain registry (`chatgpt.com` is there out of the box);
 - the demo Chrome lost its proxy after an agent restart (reload the page);
 - ChatGPT was signed out.
 
@@ -326,7 +327,7 @@ Work through [docs/troubleshooting.md](docs/troubleshooting.md). The usual cause
 | Instance | REST endpoint `aict_ingest_bridge` in `sn_acc_shadow_ai` (login required) | `remove-instance.js` |
 | Instance | Application Access on 4 ACC framework tables | stays (a product defect fix) |
 | Instance | `sn_shadow_ai.prompt_collection.enabled = true` | set it back to `false` |
-| Instance | GlideDigest one-word fix in `AIProxyMonitoredDomainsSerializer` (only if the bug is present) | an app upgrade overwrites it |
+| Instance | GlideDigest one-word fix in `AIProxyMonitoredDomainsSerializer` (only if the bug is present) | an upgrade of `sn_acc_shadow_ai` overwrites it (a Shadow AI Detection upgrade doesn't) |
 | Laptop | `/opt/sn-ingest-bridge/`: bridge, config, certificates, **your ServiceNow login** (root-only, mode 600) | `accb uninstall` |
 | Laptop | System keychain: "SN Ingest Bridge Local CA", **name-constrained to the gateway hostname**; its private key is destroyed after signing one certificate | `accb uninstall` |
 | Laptop | `/etc/hosts`: gateway hostname → 127.0.0.1 (tagged `# sn-ingest-bridge`) | `accb uninstall` |

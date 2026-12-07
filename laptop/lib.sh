@@ -27,7 +27,7 @@ PROXY_PORT=19280
 
 # AI sites the proxy decrypts by default. Deliberately excludes api.anthropic.com and claude.ai
 # so Claude Code and other Anthropic tools on the laptop keep working.
-DEFAULT_DOMAINS="chatgpt.com chat.openai.com gemini.google.com perplexity.ai www.perplexity.ai copilot.microsoft.com chat.deepseek.com chat.mistral.ai grok.com"
+DEFAULT_DOMAINS="chatgpt.com chat.openai.com gemini.google.com copilot.microsoft.com chat.deepseek.com chat.mistral.ai grok.com"
 
 need_root() {
   [ "$(id -u)" -eq 0 ] || { echo "This step needs administrator rights. Run it with sudo."; exit 1; }

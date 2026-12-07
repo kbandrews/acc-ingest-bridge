@@ -21,15 +21,17 @@ connections while a page is open.
 
 - `host=<site> action=mitm`: decrypted. Go to 3.
 - `host=<site> action=tunnel`: passed through. The site must be in the monitored list
-  (`./accb domains`, then `./accb add-domain <exact host>`) **and** in a parser rule. Some hosts only
-  match with `www.`, Perplexity for example.
+  (`./accb domains`, then `./accb add-domain <exact host>`) **and** in a parser rule. Use the exact
+  host the browser shows: matching is exact, and some parser rules name only the `www.` host (or
+  only the bare domain), so the other form isn't decrypted.
 
 ## 3. Did a parser rule match?
 
 In the debug collect output:
 
 - `detection_no_match ... no_provider_rule_matched` on the chat request: the site's web app uses a
-  path the rules don't know. Logged-out ChatGPT (`/unauth-mweb/...`) is the known case: sign in.
+  path the rules don't know. Logged-out ChatGPT (`/unauth-mweb/...`) is the known case: sign in
+  (a free ChatGPT account works).
 - No `detection_no_match` lines and nothing posted: the prompt may not have finished. Wait for the
   reply to complete. Conversations are sent when the reply ends.
 
@@ -70,8 +72,10 @@ agent mean the bridge and the endpoint work.
 - **The loader hasn't run:** your traffic is newer than the `loader watermark`. Run
   `run-loader-now.js` and wait about 30 seconds.
 - **`AccDataLoader: run complete — 0 request(s) matched`:** the site isn't in the domain registry
-  (the "Domain registry check" lines). Add it (README step 2, Perplexity example). The loader has
-  already moved past older traffic, so only new traffic after the fix loads.
+  (the "Domain registry check" lines). `chatgpt.com` is there out of the box. For another site, add
+  its exact host in `sn_shadow_ai_registry_domain` with the application picker set to **Shadow AI
+  Detection** (the table blocks inserts from other scopes). The loader has already moved past older
+  traffic, so only new traffic after the fix loads.
 - **No prompt text:** `prompt collection: false`. Enable it with `setup-instance.js`. It only
   affects traffic loaded after the change.
 

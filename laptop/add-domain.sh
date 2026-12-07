@@ -2,7 +2,7 @@
 # Add or remove exact-match domains in the agent's local ai-monitored-domains.json, then restart
 # the agent. A site is decrypted only if it is in this list AND in a parser rule (ai_parser.json).
 #
-#   sudo ./accb add-domain www.perplexity.ai [more.domains ...]
+#   sudo ./accb add-domain chat.example.ai [more.domains ...]   (exact host names)
 #   sudo ./accb remove-domain example.ai [...]
 #   sudo ./accb domains                       list the current domains
 set -euo pipefail

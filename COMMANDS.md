@@ -14,7 +14,7 @@ switch instances.
 | Install or reinstall the agent (cloud mode, AI proxy) | `./accb install-acc [instance]` |
 | … with a non-amer gateway or another version | `./accb install-acc [instance] --gateway <host>:443 --version 7.1.3` |
 | Install the bridge | `./accb install [instance]` |
-| … with your own site list | `./accb install [instance] --domains "chatgpt.com www.perplexity.ai"` |
+| … with your own site list | `./accb install [instance] --domains "chatgpt.com gemini.google.com"` |
 | Remove the bridge (agent stays) | `./accb uninstall` |
 | Remove and install again | `./accb reinstall [instance]` |
 
@@ -23,10 +23,11 @@ switch instances.
 | What | Command |
 |---|---|
 | Open the demo Chrome through the AI proxy | `./accb chrome` |
-| … at a specific page | `./accb chrome https://www.perplexity.ai/` |
+| … at a specific page | `./accb chrome https://chatgpt.com/` |
 | Is it running with the proxy? | `./accb chrome status` |
 | Close only the demo Chrome | `./accb chrome stop` |
 
+Sign in to ChatGPT in the demo Chrome (a free account works); logged-out ChatGPT isn't captured.
 After any agent restart, reload the page in the demo Chrome.
 
 ## Health and logs
@@ -58,7 +59,7 @@ through, and `detection_no_match` means it was decrypted but no parser rule matc
 | What | Command |
 |---|---|
 | List the sites the proxy may decrypt | `./accb domains` |
-| Add sites (exact match) | `./accb add-domain www.perplexity.ai` |
+| Add sites (exact host name) | `./accb add-domain chat.example.ai` |
 | Remove sites | `./accb remove-domain grok.com` |
 
 A site is decrypted only if it's in this list **and** in a parser rule. It shows in AI Control
