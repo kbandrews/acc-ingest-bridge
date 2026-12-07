@@ -1,0 +1,9 @@
+# Collected logs can contain prompt text and instance details
+logs/*
+!logs/.gitkeep
+*.txt
+.DS_Store
+__pycache__/
+
+# Last instance used by accb
+.accb-instance

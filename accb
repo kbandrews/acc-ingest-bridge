@@ -1,0 +1,104 @@
+#!/bin/bash
+# accb: one command for everything on the laptop side. Run ./accb help for the list.
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+L="$HERE/laptop"
+
+# Commands that need root re-run themselves with sudo; the browser command must NOT run as root.
+as_root() { if [ "$(id -u)" -ne 0 ]; then exec sudo "$0" "$@"; fi; }
+
+# Instance URL: taken from the first argument (a full URL or just the instance name), else from
+# $ACCB_INSTANCE, else from the last one used (saved in .accb-instance, git-ignored), else asked.
+INSTANCE_FILE="$HERE/.accb-instance"
+to_url() {
+  case "$1" in
+    https://*.service-now.com|https://*.service-now.com/) echo "${1%/}" ;;
+    *.service-now.com) echo "https://${1%/}" ;;
+    *[!a-zA-Z0-9-]*|"") return 1 ;;
+    *) echo "https://$1.service-now.com" ;;
+  esac
+}
+# Sets INSTANCE_URL and URL_GIVEN (1 if the first argument was the instance).
+pick_instance() {
+  URL_GIVEN=0
+  case "${1:-}" in --*|"") ;; *)
+    INSTANCE_URL=$(to_url "$1") || { echo "Not a ServiceNow instance name or URL: $1"; exit 1; }
+    URL_GIVEN=1 ;;
+  esac
+  if [ "$URL_GIVEN" = "0" ]; then
+    INSTANCE_URL="${ACCB_INSTANCE:-$(cat "$INSTANCE_FILE" 2>/dev/null)}"
+    if [ -n "$INSTANCE_URL" ]; then
+      echo "Instance: $INSTANCE_URL  (pass a different one as the first argument to change it)"
+    else
+      read -rp "Your ServiceNow instance (name like 'myinstance', or full URL): " ans
+      INSTANCE_URL=$(to_url "$ans") || { echo "Not a ServiceNow instance name or URL: $ans"; exit 1; }
+    fi
+  fi
+  echo "$INSTANCE_URL" > "$INSTANCE_FILE" 2>/dev/null && [ -n "${SUDO_USER:-}" ] && chown "$SUDO_USER" "$INSTANCE_FILE" 2>/dev/null
+  return 0
+}
+
+usage() {
+  cat <<'EOF'
+accb - Agent Client Collector ingest bridge (demo workaround for missing Hermes)
+
+Setup / removal (asks for your Mac password)
+  [instance] is your instance name ("myinstance") or URL. Asked the first time, then remembered.
+  ./accb install-acc [instance] [--gateway HOST:443] [--version 7.1.3]
+                                    install or reinstall the agent with the AI proxy, cloud mode
+  ./accb install [instance] [--domains "a.com b.com"] [--no-parser] [--system-proxy]
+                                    install the bridge (asks for a ServiceNow login)
+  ./accb uninstall [--keep-config-files]
+                                    remove the bridge, put the agent back as it was
+  ./accb reinstall [instance]       uninstall, then install
+
+Daily use
+  ./accb chrome [URL]               open the demo Chrome through the AI proxy (no sudo)
+  ./accb chrome stop | status
+  ./accb status                     health check of agent, proxy, bridge, browser
+  ./accb test                       is chatgpt.com being decrypted by the proxy?
+  ./accb restart-agent              restart the agent (reload the demo Chrome page afterwards)
+  ./accb restart-bridge
+
+Logs and troubleshooting
+  ./accb logs bridge [-f]           what the bridge delivered to the instance
+  ./accb logs proxy [-f]            AI proxy log (sudo)
+  ./accb logs agent [-f]            agent log (sudo)
+  ./accb debug on | off | status    AI proxy debug logging (restarts the agent)
+  ./accb debug collect              save recent proxy/agent/bridge logs to logs/
+
+AI sites
+  ./accb domains                    list the sites the proxy may decrypt
+  ./accb add-domain <domain>...     add exact-match sites (e.g. www.perplexity.ai)
+  ./accb remove-domain <domain>...
+EOF
+}
+
+CMD="${1:-help}"; [ $# -gt 0 ] && shift
+case "$CMD" in
+  install-acc|install|reinstall)
+    pick_instance "$@"; [ "$URL_GIVEN" = "1" ] && shift
+    set -- "$INSTANCE_URL" "$@"
+    as_root "$CMD" "$@"
+    case "$CMD" in
+      install-acc) exec bash "$L/install-acc.sh" "$@" ;;
+      install)     exec bash "$L/install-bridge.sh" "$@" ;;
+      reinstall)   bash "$L/uninstall-bridge.sh" && exec bash "$L/install-bridge.sh" "$@" ;;
+    esac ;;
+  uninstall)      as_root uninstall "$@"; exec bash "$L/uninstall-bridge.sh" "$@" ;;
+  chrome)         exec bash "$L/demo-chrome.sh" "${1:-start}" "${@:2}" ;;
+  status)         exec bash "$L/status.sh" ;;
+  test)
+    ISSUER=$(curl -s -o /dev/null -x http://127.0.0.1:19280 --max-time 15 -v https://chatgpt.com/ 2>&1 | sed -n 's/^\*  issuer: //p' | head -1)
+    echo "chatgpt.com through the AI proxy is issued by: ${ISSUER:-<no answer>}"
+    case "$ISSUER" in *"AI Proxy CA"*) echo "OK: the proxy is decrypting it." ;; *) echo "Not decrypted; see ./accb status"; exit 1 ;; esac ;;
+  restart-agent)  as_root restart-agent; launchctl kickstart -k system/com.sn.acc && echo "Agent restarted. Reload the demo Chrome page." ;;
+  restart-bridge) as_root restart-bridge; launchctl kickstart -k system/com.sn.ingest-bridge && echo "Bridge restarted." ;;
+  logs)           case "${1:-bridge}" in proxy|agent) as_root logs "$@" ;; esac; exec bash "$L/logs.sh" "$@" ;;
+  debug)          as_root debug "$@"; exec bash "$L/debug.sh" "$@" ;;
+  domains)        as_root domains; exec bash "$L/add-domain.sh" list ;;
+  add-domain)     as_root add-domain "$@"; exec bash "$L/add-domain.sh" add "$@" ;;
+  remove-domain)  as_root remove-domain "$@"; exec bash "$L/add-domain.sh" remove "$@" ;;
+  help|-h|--help) usage ;;
+  *) echo "Unknown command: $CMD"; echo; usage; exit 1 ;;
+esac
