@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Local stand-in for the ITOM Cloud Services gateway (demo workaround, not a ServiceNow product).
 
-/etc/hosts points the gateway hostname at 127.0.0.1, so the Agent Client Collector connects here.
+/etc/hosts (or the Windows hosts file) points the gateway hostname at
+127.0.0.1, so the Agent Client Collector connects here.
   * HTTP/1.1 POST .../ingest  -> forwarded to the instance's "AICT Ingest Bridge" REST endpoint,
     which hands the message to sn_acc_shadow_ai.AIGDiscoveryDispatcher (the same handler the
     missing Hermes stream would call).
   * Anything else (the agent's gRPC control channel, other HTTP calls) -> relayed unchanged to
     the real gateway over a new TLS connection that presents the agent's own client certificate.
 
+Runs on macOS (LaunchDaemon, binds as root then drops to "run_as") and Windows (scheduled task as
+SYSTEM; no "run_as", and "log_file" because a task has no stdout). Optional config keys:
+  run_as     POSIX user to switch to after binding (macOS: _servicenow). Ignored on Windows.
+  log_file   append the server log here instead of stdout (Windows).
+
 Modes:
-  bridge.py CONFIG                         run the server (used by the LaunchDaemon)
+  bridge.py CONFIG                         run the server (used by the LaunchDaemon / scheduled task)
   bridge.py CONFIG --selftest              POST an empty batch to the instance endpoint and exit
   bridge.py CONFIG --fetch-config DIR      download the AI proxy config files from the instance
           [--domains "a.com b.com"] [--no-parser]
@@ -20,7 +26,7 @@ import base64
 import gzip
 import json
 import os
-import pwd
+import re
 import ssl
 import sys
 import time
@@ -29,6 +35,12 @@ import urllib.parse
 import urllib.request
 import zlib
 
+try:
+    import pwd  # POSIX only; the Windows bridge runs as SYSTEM and never switches user
+except ImportError:
+    pwd = None
+
+WINDOWS = sys.platform == "win32"
 MAX_BODY = 16 * 1024 * 1024
 
 ap = argparse.ArgumentParser()
@@ -44,8 +56,9 @@ def log(msg):
     print(time.strftime("%Y-%m-%dT%H:%M:%S"), msg, flush=True)
 
 
-cfg = json.load(open(args.config))
-with open(cfg["cred_file"]) as f:
+with open(args.config, encoding="utf-8-sig") as f:  # -sig: tolerate a BOM written by Windows tools
+    cfg = json.load(f)
+with open(cfg["cred_file"], encoding="utf-8-sig") as f:
     _cred = json.load(f)
 AUTH = "Basic " + base64.b64encode(
     ("%s:%s" % (_cred["user"], _cred["password"])).encode()).decode()
@@ -136,15 +149,31 @@ if args.fetch_config:
 # --------------------------------------------------------------------------- server
 import subprocess  # noqa: E402
 
+if cfg.get("log_file"):
+    # Windows scheduled tasks have no stdout: send the log (and any traceback) to a file.
+    sys.stdout = sys.stderr = open(cfg["log_file"], "a", buffering=1, encoding="utf-8")
+
 GW_HOST = cfg["gateway_host"]
-GW_IPS = list(cfg["gateway_ips"])  # install-time answer; refreshed below
+if not re.match(r"^[A-Za-z0-9.-]+$", GW_HOST):
+    raise SystemExit("gateway_host is not a host name: %r" % GW_HOST)
+_ips = cfg["gateway_ips"]
+GW_IPS = [_ips] if isinstance(_ips, str) else list(_ips)  # install-time answer; refreshed below
+
+
+def dns_lookup_cmd(host):
+    """A DNS query that skips the hosts file, which points the gateway name at this bridge."""
+    if WINDOWS:
+        return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                "(Resolve-DnsName -Name '%s' -Type A -DnsOnly -NoHostsFile -QuickTimeout "
+                "-ErrorAction Stop | Where-Object { $_.Type -eq 'A' }).IPAddress" % host]
+    return ["/usr/bin/dig", "+short", "+time=3", "+tries=2", "A", host]  # dig ignores /etc/hosts
 
 
 def resolve_gateway():
-    """Look the gateway up in DNS. dig ignores /etc/hosts, which points the name at this bridge."""
+    """Look the gateway up in DNS, bypassing the hosts file."""
     global GW_IPS
     try:
-        out = subprocess.run(["/usr/bin/dig", "+short", "+time=3", "+tries=2", "A", GW_HOST],
+        out = subprocess.run(dns_lookup_cmd(GW_HOST),
                              capture_output=True, text=True, timeout=15).stdout.split()
         ips = [x for x in out if x.count(".") == 3 and x.replace(".", "").isdigit()]
         if ips and ips != GW_IPS:
@@ -332,7 +361,7 @@ async def handle(reader, writer):
 
 
 def drop_privileges(user):
-    if os.getuid() != 0:
+    if not user or pwd is None or os.getuid() != 0:  # Windows, or not started as root
         return
     pw = pwd.getpwnam(user)
     os.setgroups([])
@@ -351,9 +380,10 @@ async def main():
     asyncio.ensure_future(refresh_gateway_periodically())
     server = await asyncio.start_server(
         handle, cfg["listen_host"], cfg["listen_port"], ssl=server_ctx)
-    drop_privileges(cfg["run_as"])
-    log("listening on %s:%d as uid %d; ingest -> %s; other traffic -> %s %s" % (
-        cfg["listen_host"], cfg["listen_port"], os.getuid(), INGEST_URL, GW_HOST, GW_IPS))
+    drop_privileges(cfg.get("run_as"))
+    who = ("uid %d" % os.getuid()) if hasattr(os, "getuid") else "Windows task user"
+    log("listening on %s:%d as %s; ingest -> %s; other traffic -> %s %s" % (
+        cfg["listen_host"], cfg["listen_port"], who, INGEST_URL, GW_HOST, GW_IPS))
     async with server:
         await server.serve_forever()
 

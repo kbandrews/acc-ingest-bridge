@@ -69,7 +69,7 @@ Logs and troubleshooting
 
 AI sites
   ./accb domains                    list the sites the proxy may decrypt
-  ./accb add-domain <domain>...     add exact-match sites (e.g. www.perplexity.ai)
+  ./accb add-domain <domain>...     add exact-match sites (exact host, e.g. chat.example.ai)
   ./accb remove-domain <domain>...
 EOF
 }

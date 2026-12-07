@@ -14,7 +14,7 @@ switch instances.
 | Install or reinstall the agent (cloud mode, AI proxy) | `./accb install-acc [instance]` |
 | … with a non-amer gateway or another version | `./accb install-acc [instance] --gateway <host>:443 --version 7.1.3` |
 | Install the bridge | `./accb install [instance]` |
-| … with your own site list | `./accb install [instance] --domains "chatgpt.com www.perplexity.ai"` |
+| … with your own site list | `./accb install [instance] --domains "chatgpt.com gemini.google.com"` |
 | Remove the bridge (agent stays) | `./accb uninstall` |
 | Remove and install again | `./accb reinstall [instance]` |
 
@@ -23,10 +23,11 @@ switch instances.
 | What | Command |
 |---|---|
 | Open the demo Chrome through the AI proxy | `./accb chrome` |
-| … at a specific page | `./accb chrome https://www.perplexity.ai/` |
+| … at a specific page | `./accb chrome https://chatgpt.com/` |
 | Is it running with the proxy? | `./accb chrome status` |
 | Close only the demo Chrome | `./accb chrome stop` |
 
+Sign in to ChatGPT in the demo Chrome (a free account works); logged-out ChatGPT isn't captured.
 After any agent restart, reload the page in the demo Chrome.
 
 ## Health and logs
@@ -58,7 +59,7 @@ through, and `detection_no_match` means it was decrypted but no parser rule matc
 | What | Command |
 |---|---|
 | List the sites the proxy may decrypt | `./accb domains` |
-| Add sites (exact match) | `./accb add-domain www.perplexity.ai` |
+| Add sites (exact host name) | `./accb add-domain chat.example.ai` |
 | Remove sites | `./accb remove-domain grok.com` |
 
 A site is decrypted only if it's in this list **and** in a parser rule. It shows in AI Control
@@ -76,3 +77,25 @@ Tower only if it's also in the Shadow AI Detection domain registry.
 Useful lists: `sn_acc_shadow_ai_conversation_list.do` (captured), `sn_shadow_ai_observation_list.do`
 and `sn_shadow_ai_prompt_event_list.do` (AI Control Tower data), `sys_kafka_stream_list.do`,
 `hermes_cluster_config_list.do`.
+
+## Windows (untested)
+
+Same commands through `.\windows\accb.cmd` (PowerShell). Use **Run as administrator** where macOS
+asks for your Mac password, and a normal window for `chrome`. See [windows/README.md](windows/README.md).
+
+| What | Command |
+|---|---|
+| Install the agent from the ACC MSI | `.\windows\accb.cmd install-acc [instance] --msi <file.msi> [--gateway <host>:443]` |
+| Install the bridge | `.\windows\accb.cmd install [instance] [--domains "chatgpt.com gemini.google.com"] [--no-parser]` |
+| Remove / reinstall | `.\windows\accb.cmd uninstall [--keep-config-files]` · `.\windows\accb.cmd reinstall [instance]` |
+| Demo Chrome (normal window) | `.\windows\accb.cmd chrome [URL]` · `chrome stop` · `chrome status` |
+| Health, decryption test | `.\windows\accb.cmd status` · `.\windows\accb.cmd test` |
+| Restart | `.\windows\accb.cmd restart-agent` · `.\windows\accb.cmd restart-bridge` |
+| Logs | `.\windows\accb.cmd logs bridge\|proxy\|agent [-f]` |
+| Debug logging | `.\windows\accb.cmd debug on\|off\|status\|collect` |
+| AI sites | `.\windows\accb.cmd domains` · `add-domain <host>` · `remove-domain <host>` |
+| Help | `.\windows\accb.cmd help` |
+
+Windows paths: agent data `C:\ProgramData\ServiceNow\agent-client-collector`, bridge
+`C:\ProgramData\sn-ingest-bridge` (admin only), bridge log `C:\ProgramData\sn-ingest-bridge.log`,
+scheduled task "SN Ingest Bridge", agent service `AgentClientCollector`.
