@@ -231,9 +231,11 @@ Then it:
 Options:
 - `--domains "chatgpt.com gemini.google.com ..."` replaces the default list of sites to decrypt.
   Use exact host names. The default is ChatGPT, Gemini, Copilot, DeepSeek, Mistral and Grok. It deliberately
-  excludes `claude.ai` and `api.anthropic.com` so Claude Code keeps working.
-- `--no-parser` uses the agent's built-in parser rules instead of the instance's `ai_parser.json`.
-  This is untested; see [known issues](docs/known-issues.md).
+  excludes `claude.ai` and `api.anthropic.com` so Claude Code keeps working. Decrypting a site
+  doesn't mean it's captured: on ACC 7.1.3 only ChatGPT is ([known issues](docs/known-issues.md) #20–23).
+- `--no-parser` skips writing the instance's `ai_parser.json`. It doesn't remove a file that's
+  already there, so on its own it doesn't switch the agent to its built-in rules
+  ([known issues](docs/known-issues.md) #8).
 - `--system-proxy` also turns on the macOS system proxy, which Zscaler usually resets within
   seconds. The demo Chrome below doesn't need it.
 
